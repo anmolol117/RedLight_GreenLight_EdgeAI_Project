@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Red Light Green Light</title>
+    <style>
+      :root {
+        --bg: #10151d;
+        --panel: rgba(10, 12, 18, 0.84);
+        --line: rgba(255, 255, 255, 0.1);
+        --text: #edf2f4;
+        --muted: #9aa7b2;
+        --green: #2bb673;
+        --red: #ea4335;
+        --amber: #fbbc04;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(43, 182, 115, 0.18), transparent 25%),
+          radial-gradient(circle at top right, rgba(234, 67, 53, 0.18), transparent 30%),
+          linear-gradient(135deg, #121923, #080b11 65%);
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(320px, 420px);
+        gap: 20px;
+        min-height: 100vh;
+        padding: 20px;
+        width: 100%;
+        max-width: 100vw;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        backdrop-filter: blur(14px);
+      }
+
+      .video-wrap {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        min-width: 0;
+        align-self: start;
+      }
+
+      .video-wrap img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        display: block;
+        background: #04070b;
+      }
+
+      .banner {
+        position: absolute;
+        left: 18px;
+        bottom: 18px;
+        width: min(420px, calc(100% - 36px));
+        max-width: calc(100% - 36px);
+        padding: 14px 18px 16px;
+        border-radius: 18px;
+        background: rgba(8, 10, 14, 0.8);
+        border: 1px solid var(--line);
+        z-index: 2;
+      }
+
+      .banner h1 {
+        margin: 0 0 6px;
+        font-size: 0.9rem;
+        letter-spacing: 0.16em;
+      }
+
+      .phase {
+        font-size: clamp(1.6rem, 3vw, 2.1rem);
+        font-weight: 700;
+        line-height: 1.05;
+      }
+
+      .phase.green { color: var(--green); }
+      .phase.red { color: var(--red); }
+      .phase.waiting, .phase.finished { color: var(--amber); }
+
+      .side {
+        display: grid;
+        gap: 20px;
+        align-content: start;
+        min-width: 0;
+      }
+
+      .card {
+        padding: 18px 20px;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .stat {
+        padding: 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--line);
+      }
+
+      .stat .label {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .stat .value {
+        margin-top: 6px;
+        font-size: 1.35rem;
+        font-weight: 700;
+      }
+
+      .list {
+        display: grid;
+        gap: 10px;
+        margin-top: 12px;
+        max-height: 280px;
+        overflow: auto;
+      }
+
+      .pill {
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--line);
+      }
+
+      .pill strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .event-time, .hint {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: white;
+        background: linear-gradient(135deg, #2bb673, #159957);
+        cursor: pointer;
+      }
+
+      .secondary {
+        background: linear-gradient(135deg, #2f3442, #171c26);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
+      .sound-status {
+        margin-top: 8px;
+      }
+
+      @media (max-width: 980px) {
+        .shell {
+          grid-template-columns: 1fr;
+          min-height: auto;
+          padding: 12px;
+        }
+
+        .video-wrap {
+          width: 100%;
+        }
+
+        .banner {
+          left: 12px;
+          bottom: 12px;
+          width: min(360px, calc(100% - 24px));
+          max-width: calc(100% - 24px);
+        }
+
+        .stats {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <section class="panel video-wrap">
+        <img id="frame" alt="Live game frame">
+        <div class="banner">
+          <h1>POSE GAME MONITOR</h1>
+          <div id="phase" class="phase waiting">WAITING</div>
+          <div id="summary" class="hint">Starting camera…</div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel card">
+          <div class="hint">Local input: {{ input_uri }}</div>
+          <div class="stats">
+            <div class="stat"><div class="label">Countdown</div><div class="value" id="countdown">0.0s</div></div>
+            <div class="stat"><div class="label">FPS</div><div class="value" id="fps">0</div></div>
+            <div class="stat"><div class="label">Active</div><div class="value" id="active">0</div></div>
+            <div class="stat"><div class="label">Eliminated</div><div class="value" id="eliminated">0</div></div>
+          </div>
+          <div class="actions">
+            <button id="restart">Restart Round</button>
+            <button id="enable-sound" class="secondary">Enable Sound</button>
+          </div>
+          <div id="sound-status" class="hint sound-status">Sound is off until you tap Enable Sound once.</div>
+        </section>
+
+        <section class="panel card">
+          <strong>Players</strong>
+          <div class="list" id="players"></div>
+        </section>
+
+        <section class="panel card">
+          <strong>Event Log</strong>
+          <div class="list" id="events"></div>
+        </section>
+      </aside>
+    </div>
+
+    <audio id="green-audio" preload="auto" src="{{ url_for('static', filename='audio/doll-green-light.mp3') }}"></audio>
+    <audio id="red-audio" preload="auto" src="{{ url_for('static', filename='audio/doll-red-light.mp3') }}"></audio>
+    <audio id="gunshot-audio" preload="auto" src="{{ url_for('static', filename='audio/gunshot.mp3') }}"></audio>
+
+    <script>
+      const frame = document.getElementById("frame");
+      const phaseEl = document.getElementById("phase");
+      const summaryEl = document.getElementById("summary");
+      const countdownEl = document.getElementById("countdown");
+      const fpsEl = document.getElementById("fps");
+      const activeEl = document.getElementById("active");
+      const eliminatedEl = document.getElementById("eliminated");
+      const playersEl = document.getElementById("players");
+      const eventsEl = document.getElementById("events");
+      const restartBtn = document.getElementById("restart");
+      const enableSoundBtn = document.getElementById("enable-sound");
+      const soundStatusEl = document.getElementById("sound-status");
+      const greenAudio = document.getElementById("green-audio");
+      const redAudio = document.getElementById("red-audio");
+      const gunshotAudio = document.getElementById("gunshot-audio");
+
+      let lastPhase = "waiting";
+      let audioContext = null;
+      let soundEnabled = false;
+      let seenEvents = new Set();
+      const audioElements = [greenAudio, redAudio, gunshotAudio];
+
+      async function ensureAudio() {
+        if (!audioContext) {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
+        for (const audioEl of audioElements) {
+          audioEl.load();
+        }
+        soundEnabled = true;
+        soundStatusEl.textContent = "Sound is enabled for phase changes.";
+        return audioContext;
+      }
+
+      async function playPhaseAudio(audioEl) {
+        if (!soundEnabled) return;
+        await ensureAudio();
+        const clip = audioEl.cloneNode(true);
+        clip.volume = audioEl.volume;
+        clip.play().catch(console.error);
+      }
+
+      function refreshFrame() {
+        frame.src = `/api/frame.jpg?t=${Date.now()}`;
+      }
+
+      async function refreshState() {
+        const response = await fetch("/api/state");
+        const state = await response.json();
+
+        phaseEl.textContent = state.phase.toUpperCase();
+        phaseEl.className = `phase ${state.phase}`;
+        summaryEl.textContent = state.summary;
+        countdownEl.textContent = `${state.phase_seconds_left.toFixed(1)}s`;
+        fpsEl.textContent = state.fps.toFixed(1);
+        activeEl.textContent = state.active_players;
+        eliminatedEl.textContent = state.eliminated_players;
+
+        if (state.phase !== lastPhase) {
+          if (state.phase === "green") playPhaseAudio(greenAudio).catch(console.error);
+          if (state.phase === "red") playPhaseAudio(redAudio).catch(console.error);
+          lastPhase = state.phase;
+        }
+
+        const currentEventKeys = new Set();
+        for (const event of state.events) {
+          const eventKey = `${event.timestamp}|${event.title}|${event.detail}`;
+          currentEventKeys.add(eventKey);
+          if (!seenEvents.has(eventKey) && (event.title === "Eliminated" || event.title === "Timer elimination")) {
+            playPhaseAudio(gunshotAudio).catch(console.error);
+          }
+        }
+        seenEvents = currentEventKeys;
+
+        playersEl.innerHTML = "";
+        const allPlayers = [...state.players, ...state.eliminated];
+        if (!allPlayers.length) {
+          playersEl.innerHTML = `<div class="pill"><strong>No players tracked yet</strong><div class="hint">Step into frame to create a player slot.</div></div>`;
+        } else {
+          for (const player of allPlayers) {
+            const row = document.createElement("div");
+            row.className = "pill";
+            row.innerHTML = `<strong>${player.label}${player.eliminated ? " • ELIMINATED" : ""}</strong>
+              <div class="hint">Movement score ${player.movement_score.toFixed(3)} • frames ${player.frames_seen}</div>`;
+            playersEl.appendChild(row);
+          }
+        }
+
+        eventsEl.innerHTML = "";
+        for (const event of state.events) {
+          const row = document.createElement("div");
+          row.className = "pill";
+          row.innerHTML = `<strong>${event.title}</strong><div>${event.detail}</div><div class="event-time">${event.timestamp}</div>`;
+          eventsEl.appendChild(row);
+        }
+      }
+
+      restartBtn.addEventListener("click", async () => {
+        await fetch("/api/restart", { method: "POST" });
+      });
+
+      enableSoundBtn.addEventListener("click", async () => {
+        try {
+          await ensureAudio();
+          greenAudio.muted = true;
+          redAudio.muted = true;
+          gunshotAudio.muted = true;
+          await Promise.all(audioElements.map((audioEl) => audioEl.play().catch(() => null)));
+          audioElements.forEach((audioEl) => {
+            audioEl.pause();
+            audioEl.currentTime = 0;
+            audioEl.muted = false;
+          });
+          await playPhaseAudio(greenAudio);
+        } catch (error) {
+          soundStatusEl.textContent = "Sound is blocked by the browser. Tap the page and try again.";
+          console.error(error);
+        }
+      });
+
+      frame.addEventListener("click", () => ensureAudio().catch(console.error), { once: true });
+
+      refreshFrame();
+      refreshState();
+      setInterval(refreshFrame, 300);
+      setInterval(() => refreshState().catch(console.error), 100);
+    </script>
+  </body>
+</html>
